@@ -15,6 +15,15 @@ Agents may perform read-only inspection and coding work in this repository, incl
 
 The repository owner has explicitly authorized agents to commit and push changes to this fork.
 
+## Change discipline
+
+When modifying existing code, keep changes limited to what the requested task requires.
+
+- Preserve existing line breaks, blank lines, comments, docstrings, and wording unless changing them is required for the task.
+- Do not reformat or rewrite surrounding code as part of a targeted change.
+- Avoid unrelated cleanup, renaming, or behavior changes.
+- If a requested change appears to require broader refactoring, explain the need and keep the diff focused on that requirement.
+
 ## Pull request restrictions
 
 Agents must **never** submit, create, open, or update a pull request to the original project:

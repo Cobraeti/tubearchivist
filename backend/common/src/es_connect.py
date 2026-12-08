@@ -14,23 +14,32 @@ import urllib3
 from common.src.env_settings import EnvironmentSettings
 
 
+_INDEX_NAMES = {
+    "config",
+    "channel",
+    "video",
+    "download",
+    "playlist",
+    "subtitle",
+    "comment",
+}
+
+
 def _map_index_name(name: str, *, unprefix: bool = False) -> str:
-    """Map a canonical TubeArchivist index name to/from its configured name."""
+    """Map a TubeArchivist index name to or from the configured prefix."""
     prefix = EnvironmentSettings.ES_INDEX_PREFIX
-    if not prefix:
+    if unprefix:
+        for index_name in _INDEX_NAMES:
+            marker = f"{prefix}_{index_name}"
+            if name == marker or name.startswith(f"{marker}_v"):
+                return f"ta_{name[len(prefix) + 1:]}"
         return name
 
-    mapped = []
-    for item in name.split(","):
-        if unprefix:
-            marker = f"{prefix}ta_"
-            if item.startswith(marker):
-                item = item[len(prefix):]
-        elif item.startswith("ta_"):
-            item = f"{prefix}{item}"
-        mapped.append(item)
-
-    return ",".join(mapped)
+    for index_name in _INDEX_NAMES:
+        marker = f"ta_{index_name}"
+        if name == marker or name.startswith(f"{marker}_v"):
+            return f"{prefix}_{name[3:]}"
+    return name
 
 
 def _map_request_data(data: Any) -> Any:
@@ -44,24 +53,39 @@ def _map_request_data(data: Any) -> Any:
     for key, value in data.items():
         if key in {"index", "_index", "indices", "alias"}:
             if isinstance(value, str):
-                value = _map_index_name(value)
+                value = ",".join(
+                    _map_index_name(item) for item in value.split(",")
+                )
             elif isinstance(value, list):
-                value = [_map_index_name(item) if isinstance(item, str) else item
-                         for item in value]
+                value = [
+                    _map_index_name(item) if isinstance(item, str) else item
+                    for item in value
+                ]
         mapped[key] = _map_request_data(value)
     return mapped
 
 
 def _map_response_data(data: Any) -> Any:
-    """Convert prefixed index names in ES responses to canonical names."""
+    """Restore configured index names in Elasticsearch responses."""
     if isinstance(data, list):
         return [_map_response_data(item) for item in data]
     if isinstance(data, dict):
         mapped = {}
         for key, value in data.items():
             clean_key = _map_index_name(key, unprefix=True)
-            if key in {"_index", "index", "indices", "alias"} and isinstance(value, str):
-                value = _map_index_name(value, unprefix=True)
+            if key in {"_index", "index", "indices", "alias"}:
+                if isinstance(value, str):
+                    value = ",".join(
+                        _map_index_name(item, unprefix=True)
+                        for item in value.split(",")
+                    )
+                elif isinstance(value, list):
+                    value = [
+                        _map_index_name(item, unprefix=True)
+                        if isinstance(item, str)
+                        else item
+                        for item in value
+                    ]
             mapped[clean_key] = _map_response_data(value)
         return mapped
     return data
@@ -74,7 +98,9 @@ class ElasticWrap:
 
     def __init__(self, path: str):
         path_parts = path.split("/", maxsplit=1)
-        path_parts[0] = _map_index_name(path_parts[0])
+        path_parts[0] = ",".join(
+            _map_index_name(item) for item in path_parts[0].split(",")
+        )
         path = "/".join(path_parts)
         self.url: str = f"{EnvironmentSettings.ES_URL}/{path}"
         self.auth: tuple[str, str] = (
@@ -285,6 +311,8 @@ class IndexPaginate:
                 self._notify(len(all_results))
 
             counter += 1
+
+            # update search_after with last hit data
             self.data["search_after"] = all_hits[-1]["sort"]
 
         return all_results

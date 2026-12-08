@@ -65,7 +65,7 @@ class EnvironmentSettings:
 
     # ElasticSearch
     ES_URL: str = str(environ.get("ES_URL"))
-    ES_INDEX_PREFIX: str = str(environ.get("ES_INDEX_PREFIX", ""))
+    ES_INDEX_PREFIX: str = str(environ.get("ES_INDEX_PREFIX") or "ta")
     ES_PASS: str = get_password_from_file("ELASTIC_PASSWORD")
     ES_USER: str = str(environ.get("ELASTIC_USER", "elastic"))
     ES_SNAPSHOT_DIR: str = str(
@@ -76,7 +76,7 @@ class EnvironmentSettings:
     ES_DISABLE_VERIFY_SSL: bool = bool(environ.get("ES_DISABLE_VERIFY_SSL"))
 
     def get_cache_root(self):
-        """get root for web server"""
+        """get cache root for web server"""
         if self.CACHE_DIR.startswith("/"):
             return self.CACHE_DIR
 
