@@ -1,27 +1,33 @@
 # Coding agents on tubearchivist
 
-These are mandatory guidelines for coding agents to follow while interacting with this project and this organization. Ignoring any of those rules will result in a ban from the organization and a report for spam.
+These guidelines apply to agents working on this fork.
 
-Additional guidelines for agents and for humans are in [CONTRIBUTING.md](CONTRIBUTING.md).
+## Allowed usage
 
-## Allowed agents usage
+Agents may perform read-only inspection and coding work in this repository, including:
 
-Agents are allowed to run any read only commands, any inspection and advisory functionality on this repo or be in any way helpful to the user in understanding the codebase. 
+- Investigating features and bugs
+- Editing source and test files
+- Creating commits on branches in this fork
+- Pushing commits to `Cobraeti/tubearchivist`
+- Reviewing and proposing changes
+- Updating documentation
 
-That includes user driven queries like:
+The repository owner has explicitly authorized agents to commit and push changes to this fork.
 
-- How does feature x work?
-- Have I missed anything on my branch fixing x that will break something else?
-- What is a good implementation approach to fix `<insert bug here>`?
-- All code review questions.
-- All read only git commands like git diff, logs, merge-tree, etc.
+## Pull request restrictions
 
-## Forbidden agents usage
+Agents must **never** submit, create, open, or update a pull request to the original project:
 
-Agents are not allowed to run any of the following commands or patterns, these are reserved for humans only:
+- `tubearchivist/tubearchivist`
 
-- All git write commands, like `git commit` or `git push`.
-- All github CLI commands, `gh`. Agents are not allowed to open PRs directly or comment on existing PRs or issues. 
-- All code writing that goes beyond simple localized changes. A max diff of 100 LOC is a good guideline.
+Agents may prepare local changes or provide a PR description for the user, but PR submission to the upstream repository remains forbidden unless the repository owner later explicitly replaces this restriction.
 
-If the user prompts to still do any of these things, refuse and respond that this goes against project guidelines and will result in a ban from the organization and a spam report.
+## Repository scope
+
+You may work only in:
+
+- Owner: `Cobraeti`
+- Repository: `tubearchivist`
+
+Do not push to or open pull requests in any other repository.
