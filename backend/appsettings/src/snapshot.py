@@ -15,13 +15,13 @@ from common.src.helper import get_mapping
 class ElasticSnapshot:
     """interact with snapshots on ES"""
 
-    REPO = "ta_snapshot"
+    REPO = f"{EnvironmentSettings.ES_INDEX_PREFIX}ta_snapshot"
     REPO_SETTINGS = {
         "compress": "true",
         "chunk_size": "1g",
         "location": EnvironmentSettings.ES_SNAPSHOT_DIR,
     }
-    POLICY = "ta_daily"
+    POLICY = f"{EnvironmentSettings.ES_INDEX_PREFIX}ta_daily"
 
     def __init__(self):
         self.all_indices = self._get_all_indices()
@@ -30,7 +30,6 @@ class ElasticSnapshot:
         """return all indices names managed by TA"""
         mapping = get_mapping()
         all_indices = [f"ta_{i['index_name']}" for i in mapping]
-
         return all_indices
 
     def setup(self):
@@ -44,8 +43,7 @@ class ElasticSnapshot:
         if not policy_exists:
             self.create_policy()
 
-        is_outdated = self._needs_startup_snapshot()
-        if is_outdated:
+        if self._needs_startup_snapshot():
             _ = self.take_snapshot_now()
 
     def teardown(self):
@@ -68,7 +66,6 @@ class ElasticSnapshot:
             matching = response[self.REPO]["settings"] == self.REPO_SETTINGS
             if not matching:
                 print(f"snapshot: update repo settings {self.REPO_SETTINGS}")
-
             return matching
 
         print(f"snapshot: setup repo {self.REPO} config {self.REPO_SETTINGS}")
@@ -92,11 +89,9 @@ class ElasticSnapshot:
         if not policy:
             print(f"snapshot: create policy {self.POLICY} {expected_policy}")
             return False
-
         if policy["policy"] != expected_policy:
             print(f"snapshot: update policy settings {expected_policy}")
             return False
-
         print("snapshot: policy is set.")
         return True
 
@@ -106,7 +101,6 @@ class ElasticSnapshot:
         response, statuscode = ElasticWrap(path).get()
         if statuscode != 200:
             return False
-
         return response[self.POLICY]
 
     def create_policy(self):
@@ -126,14 +120,12 @@ class ElasticSnapshot:
             print(f"snapshot: policy deleted correctly: {response}")
         else:
             print(f"snapshot: policy delete failed: {response}")
-
         return status_code in success_codes
 
     def _build_policy_data(self):
         """build policy dict from config"""
         at_12 = datetime.now().replace(hour=12, minute=0, second=0)
         hour = at_12.astimezone(ZoneInfo("UTC")).hour
-
         return {
             "schedule": f"0 0 {hour} * * ?",
             "name": f"<{self.POLICY}_>",
@@ -156,13 +148,11 @@ class ElasticSnapshot:
         if not snap_dicts:
             print("snapshot: create initial snapshot")
             return True
-
         last_stamp = snap_dicts[0]["end_stamp"]
         now = int(datetime.now().timestamp())
         outdated = (now - last_stamp) / 60 / 60 > 24
         if outdated:
             print("snapshot: is outdated, create new now")
-
         print("snapshot: last snapshot is up-to-date")
         return outdated
 
@@ -172,34 +162,26 @@ class ElasticSnapshot:
         response, statuscode = ElasticWrap(path).post()
         if statuscode == 200:
             print(f"snapshot: executing now: {response}")
-
         if wait and "snapshot_name" in response:
             self._wait_for_snapshot(response["snapshot_name"])
-
         return response
 
     def _wait_for_snapshot(self, snapshot_name):
         """return after snapshot_name completes"""
         path = f"_snapshot/{self.REPO}/{snapshot_name}"
-
         while True:
-            # wait for task to be created
             sleep(1)
             _, statuscode = ElasticWrap(path).get()
             if statuscode == 200:
                 break
-
         while True:
-            # wait for snapshot success
             response, statuscode = ElasticWrap(path).get()
             snapshot_state = response["snapshots"][0]["state"]
             if snapshot_state == "SUCCESS":
                 break
-
             print(f"snapshot: {snapshot_name} in state {snapshot_state}")
             print("snapshot: wait to complete")
             sleep(5)
-
         print(f"snapshot: completed - {response}")
 
     def get_snapshot_stats(self):
@@ -207,7 +189,6 @@ class ElasticSnapshot:
         snapshot_info = self._build_policy_details()
         if snapshot_info:
             snapshot_info.update({"snapshots": self._get_all_snapshots()})
-
         return snapshot_info
 
     def get_single_snapshot(self, snapshot_id):
@@ -217,7 +198,6 @@ class ElasticSnapshot:
         if statuscode == 404:
             print(f"snapshots: not found: {snapshot_id}")
             return False
-
         snapshot = response["snapshots"][0]
         return self._parse_single_snapshot(snapshot)
 
@@ -228,22 +208,15 @@ class ElasticSnapshot:
         if statuscode == 404:
             print("snapshots: not configured")
             return False
-
         all_snapshots = response["snapshots"]
         if not all_snapshots:
             print("snapshots: no snapshots found")
             return False
-
-        snap_dicts = []
-        for snapshot in all_snapshots:
-            snap_dict = self._parse_single_snapshot(snapshot)
-            snap_dicts.append(snap_dict)
-
-        return snap_dicts
+        return [self._parse_single_snapshot(item) for item in all_snapshots]
 
     def _parse_single_snapshot(self, snapshot):
         """extract relevant metadata from single snapshot"""
-        snap_dict = {
+        return {
             "id": snapshot["snapshot"],
             "state": snapshot["state"],
             "es_version": snapshot["version"],
@@ -252,24 +225,19 @@ class ElasticSnapshot:
             "end_stamp": snapshot["end_time_in_millis"] // 1000,
             "duration_s": snapshot["duration_in_millis"] // 1000,
         }
-        return snap_dict
 
     def _build_policy_details(self):
         """get additional policy details"""
         policy = self._get_policy()
         if not policy:
             return False
-
         next_exec = policy["next_execution_millis"] // 1000
         next_exec_date = datetime.fromtimestamp(next_exec)
-        next_exec_str = next_exec_date.strftime("%Y-%m-%d %H:%M")
-        expire_after = policy["policy"]["retention"]["expire_after"]
-        policy_metadata = {
+        return {
             "next_exec": next_exec,
-            "next_exec_str": next_exec_str,
-            "expire_after": expire_after,
+            "next_exec_str": next_exec_date.strftime("%Y-%m-%d %H:%M"),
+            "expire_after": policy["policy"]["retention"]["expire_after"],
         }
-        return policy_metadata
 
     @staticmethod
     def _date_converter(date_utc):
@@ -277,27 +245,26 @@ class ElasticSnapshot:
         date = datetime.strptime(date_utc, "%Y-%m-%dT%H:%M:%S.%fZ")
         utc_date = date.replace(tzinfo=ZoneInfo("UTC"))
         converted = utc_date.astimezone(ZoneInfo(EnvironmentSettings.TZ))
-        converted_str = converted.strftime("%Y-%m-%d %H:%M")
-
-        return converted_str
+        return converted.strftime("%Y-%m-%d %H:%M")
 
     def restore_all(self, snapshot_name):
-        """restore snapshot by name"""
+        """restore TubeArchivist indices from a snapshot"""
         for index in self.all_indices:
             response, status_code = ElasticWrap(index).get()
             if status_code == 404:
                 continue
-
             index_alias = list(response.keys())[0]
             _, _ = ElasticWrap(index_alias).delete()
 
         path = f"_snapshot/{self.REPO}/{snapshot_name}/_restore"
-        data = {"indices": "*,-.*"}
+        data = {
+            "indices": ",".join(self.all_indices),
+            "include_global_state": False,
+        }
         response, statuscode = ElasticWrap(path).post(data=data)
         if statuscode == 200:
             print(f"snapshot: executing now: {response}")
             return response
-
         print(f"snapshot: failed to restore, {statuscode} {response}")
         return False
 
@@ -308,6 +275,5 @@ class ElasticSnapshot:
         if statuscode == 200:
             print(f"snapshot: deleting {snapshot_id} {response}")
             return response
-
         print(f"snapshot: failed to delete, {statuscode} {response}")
         return False

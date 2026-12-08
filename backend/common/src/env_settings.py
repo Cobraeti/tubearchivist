@@ -65,6 +65,7 @@ class EnvironmentSettings:
 
     # ElasticSearch
     ES_URL: str = str(environ.get("ES_URL"))
+    ES_INDEX_PREFIX: str = str(environ.get("ES_INDEX_PREFIX", ""))
     ES_PASS: str = get_password_from_file("ELASTIC_PASSWORD")
     ES_USER: str = str(environ.get("ELASTIC_USER", "elastic"))
     ES_SNAPSHOT_DIR: str = str(
@@ -82,7 +83,7 @@ class EnvironmentSettings:
         return f"/{self.CACHE_DIR}"
 
     def get_media_root(self):
-        """get root for media folder"""
+        """get media root"""
         if self.MEDIA_DIR.startswith("/"):
             return self.MEDIA_DIR
 
@@ -114,6 +115,7 @@ class EnvironmentSettings:
         """debug es conf"""
         print(f"""
             ES_URL: {self.ES_URL}
+            ES_INDEX_PREFIX: {self.ES_INDEX_PREFIX}
             ES_PASS: *****
             ES_USER: {self.ES_USER}
             ES_SNAPSHOT_DIR: {self.ES_SNAPSHOT_DIR}
