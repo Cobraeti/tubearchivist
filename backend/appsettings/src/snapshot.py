@@ -29,10 +29,7 @@ class ElasticSnapshot:
     def _get_all_indices(self):
         """return all indices names managed by TA"""
         mapping = get_mapping()
-        all_indices = [
-            f"{EnvironmentSettings.ES_INDEX_PREFIX}_{i['index_name']}"
-            for i in mapping
-        ]
+        all_indices = [f"{EnvironmentSettings.ES_INDEX_PREFIX}_{i['index_name']}" for i in mapping]
 
         return all_indices
 

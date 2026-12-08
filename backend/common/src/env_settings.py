@@ -76,14 +76,14 @@ class EnvironmentSettings:
     ES_DISABLE_VERIFY_SSL: bool = bool(environ.get("ES_DISABLE_VERIFY_SSL"))
 
     def get_cache_root(self):
-        """get cache root for web server"""
+        """get root for web server"""
         if self.CACHE_DIR.startswith("/"):
             return self.CACHE_DIR
 
         return f"/{self.CACHE_DIR}"
 
     def get_media_root(self):
-        """get media root"""
+        """get root for web server"""
         if self.MEDIA_DIR.startswith("/"):
             return self.MEDIA_DIR
 
@@ -106,7 +106,7 @@ class EnvironmentSettings:
             CACHE_DIR: {self.CACHE_DIR}""")
 
     def print_redis_conf(self):
-        """debug redis conf paths"""
+        """debug paths set"""
         print(f"""
             REDIS_CON: {self.REDIS_CON}
             REDIS_NAME_SPACE: {self.REDIS_NAME_SPACE}""")
