@@ -14,94 +14,12 @@ import urllib3
 from common.src.env_settings import EnvironmentSettings
 
 
-_INDEX_NAMES = {
-    "config",
-    "channel",
-    "video",
-    "download",
-    "playlist",
-    "subtitle",
-    "comment",
-}
-
-
-def _map_index_name(name: str, *, unprefix: bool = False) -> str:
-    """Map a TubeArchivist index name to or from the configured prefix."""
-    prefix = EnvironmentSettings.ES_INDEX_PREFIX
-    if unprefix:
-        for index_name in _INDEX_NAMES:
-            marker = f"{prefix}_{index_name}"
-            if name == marker or name.startswith(f"{marker}_v"):
-                return f"ta_{name[len(prefix) + 1:]}"
-        return name
-
-    for index_name in _INDEX_NAMES:
-        marker = f"ta_{index_name}"
-        if name == marker or name.startswith(f"{marker}_v"):
-            return f"{prefix}_{name[3:]}"
-    return name
-
-
-def _map_request_data(data: Any) -> Any:
-    """Prefix index names in Elasticsearch request payloads."""
-    if isinstance(data, list):
-        return [_map_request_data(item) for item in data]
-    if not isinstance(data, dict):
-        return data
-
-    mapped = {}
-    for key, value in data.items():
-        if key in {"index", "_index", "indices", "alias"}:
-            if isinstance(value, str):
-                value = ",".join(
-                    _map_index_name(item) for item in value.split(",")
-                )
-            elif isinstance(value, list):
-                value = [
-                    _map_index_name(item) if isinstance(item, str) else item
-                    for item in value
-                ]
-        mapped[key] = _map_request_data(value)
-    return mapped
-
-
-def _map_response_data(data: Any) -> Any:
-    """Restore configured index names in Elasticsearch responses."""
-    if isinstance(data, list):
-        return [_map_response_data(item) for item in data]
-    if isinstance(data, dict):
-        mapped = {}
-        for key, value in data.items():
-            clean_key = _map_index_name(key, unprefix=True)
-            if key in {"_index", "index", "indices", "alias"}:
-                if isinstance(value, str):
-                    value = ",".join(
-                        _map_index_name(item, unprefix=True)
-                        for item in value.split(",")
-                    )
-                elif isinstance(value, list):
-                    value = [
-                        _map_index_name(item, unprefix=True)
-                        if isinstance(item, str)
-                        else item
-                        for item in value
-                    ]
-            mapped[clean_key] = _map_response_data(value)
-        return mapped
-    return data
-
-
 class ElasticWrap:
     """makes all calls to elastic search
     returns response json and status code tuple
     """
 
     def __init__(self, path: str):
-        path_parts = path.split("/", maxsplit=1)
-        path_parts[0] = ",".join(
-            _map_index_name(item) for item in path_parts[0].split(",")
-        )
-        path = "/".join(path_parts)
         self.url: str = f"{EnvironmentSettings.ES_URL}/{path}"
         self.auth: tuple[str, str] = (
             EnvironmentSettings.ES_USER,
@@ -128,14 +46,14 @@ class ElasticWrap:
             kwargs["verify"] = False
 
         if data:
-            kwargs["json"] = _map_request_data(data)
+            kwargs["json"] = data
 
         response = requests.get(self.url, **kwargs)
 
         if print_error and not response.ok:
             print(response.text)
 
-        return _map_response_data(response.json()), response.status_code
+        return response.json(), response.status_code
 
     def post(
         self, data: bool | dict | str = False, ndjson: bool = False
@@ -145,26 +63,17 @@ class ElasticWrap:
         kwargs: dict[str, Any] = {"auth": self.auth}
 
         if ndjson and data:
-            lines = data.splitlines()
-            mapped_lines = []
-            for line in lines:
-                try:
-                    mapped_lines.append(
-                        json.dumps(_map_request_data(json.loads(line)))
-                    )
-                except json.JSONDecodeError:
-                    mapped_lines.append(line)
             kwargs.update(
                 {
                     "headers": {"Content-type": "application/x-ndjson"},
-                    "data": "\n".join(mapped_lines) + "\n",
+                    "data": data,
                 }
             )
         elif data:
             kwargs.update(
                 {
                     "headers": {"Content-type": "application/json"},
-                    "data": json.dumps(_map_request_data(data)),
+                    "data": json.dumps(data),
                 }
             )
 
@@ -176,7 +85,7 @@ class ElasticWrap:
         if not response.ok:
             print(response.text)
 
-        return _map_response_data(response.json()), response.status_code
+        return response.json(), response.status_code
 
     def put(
         self,
@@ -189,7 +98,7 @@ class ElasticWrap:
             self.url = f"{self.url}/?refresh=true"
 
         kwargs: dict[str, Any] = {
-            "json": _map_request_data(data),
+            "json": data,
             "auth": self.auth,
         }
 
@@ -203,7 +112,7 @@ class ElasticWrap:
             print(data)
             raise ValueError("failed to add item to index")
 
-        return _map_response_data(response.json()), response.status_code
+        return response.json(), response.status_code
 
     def delete(
         self,
@@ -219,7 +128,7 @@ class ElasticWrap:
         kwargs: dict[str, Any] = {"auth": self.auth}
 
         if data:
-            kwargs["json"] = _map_request_data(data)
+            kwargs["json"] = data
 
         if EnvironmentSettings.ES_DISABLE_VERIFY_SSL:
             kwargs["verify"] = False
@@ -229,7 +138,7 @@ class ElasticWrap:
         if print_error and not response.ok:
             print(response.text)
 
-        return _map_response_data(response.json()), response.status_code
+        return response.json(), response.status_code
 
 
 class IndexPaginate:
