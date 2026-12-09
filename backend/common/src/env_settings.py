@@ -83,7 +83,7 @@ class EnvironmentSettings:
         return f"/{self.CACHE_DIR}"
 
     def get_media_root(self):
-        """get root for web server"""
+        """get root for media folder"""
         if self.MEDIA_DIR.startswith("/"):
             return self.MEDIA_DIR
 
@@ -106,7 +106,7 @@ class EnvironmentSettings:
             CACHE_DIR: {self.CACHE_DIR}""")
 
     def print_redis_conf(self):
-        """debug paths set"""
+        """debug redis conf paths"""
         print(f"""
             REDIS_CON: {self.REDIS_CON}
             REDIS_NAME_SPACE: {self.REDIS_NAME_SPACE}""")

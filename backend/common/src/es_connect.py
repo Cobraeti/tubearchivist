@@ -318,7 +318,7 @@ class IndexPaginate:
         return all_results
 
     def _notify(self, processed):
-        """send notification"""
+        """send notification on task"""
         total = self.kwargs.get("total")
         progress = processed / total
         index_clean = self.index_name.lstrip("ta_").title()
