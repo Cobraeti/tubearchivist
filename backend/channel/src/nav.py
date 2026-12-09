@@ -1,5 +1,6 @@
 """build channel nav"""
 
+from common.src.env_settings import EnvironmentSettings
 from common.src.es_connect import ElasticWrap
 
 
@@ -28,7 +29,7 @@ class ChannelNav:
             },
             "aggs": {"unique_values": {"terms": {"field": "vid_type"}}},
         }
-        response, _ = ElasticWrap("ta_video/_search").get(data)
+        response, _ = ElasticWrap(f"{EnvironmentSettings.ES_INDEX_PREFIX}_video/_search").get(data)
         buckets = response["aggregations"]["unique_values"]["buckets"]
 
         type_nav = {
@@ -60,7 +61,7 @@ class ChannelNav:
             },
             "_source": False,
         }
-        response, _ = ElasticWrap("ta_download/_search").get(data=data)
+        response, _ = ElasticWrap(f"{EnvironmentSettings.ES_INDEX_PREFIX}_download/_search").get(data=data)
 
         return bool(response["hits"]["hits"])
 
@@ -78,13 +79,13 @@ class ChannelNav:
             },
             "_source": False,
         }
-        response, _ = ElasticWrap("ta_download/_search").get(data=data)
+        response, _ = ElasticWrap(f"{EnvironmentSettings.ES_INDEX_PREFIX}_download/_search").get(data=data)
 
         return bool(response["hits"]["hits"])
 
     def _get_has_playlists(self):
         """check if channel has playlists"""
-        path = "ta_playlist/_search"
+        path = f"{EnvironmentSettings.ES_INDEX_PREFIX}_playlist/_search"
         data = {
             "size": 1,
             "query": {

@@ -1,5 +1,6 @@
 """interact with queue items"""
 
+from common.src.env_settings import EnvironmentSettings
 from common.src.es_connect import ElasticWrap
 
 
@@ -12,7 +13,7 @@ class PendingInteract:
 
     def delete_item(self, print_error: bool = True) -> None:
         """delete single item from pending"""
-        path = f"ta_download/_doc/{self.youtube_id}"
+        path = f"{EnvironmentSettings.ES_INDEX_PREFIX}_download/_doc/{self.youtube_id}"
         _, _ = ElasticWrap(path).delete(refresh=True, print_error=print_error)
 
     def delete_bulk(self, channel_id: str | None, vid_type: str | None):
@@ -26,7 +27,7 @@ class PendingInteract:
 
         data = {"query": {"bool": {"must": must_list}}}
 
-        path = "ta_download/_delete_by_query?refresh=true"
+        path = f"{EnvironmentSettings.ES_INDEX_PREFIX}_download/_delete_by_query?refresh=true"
         _, _ = ElasticWrap(path).post(data=data)
 
     def update_bulk(
@@ -69,7 +70,7 @@ class PendingInteract:
             "script": {"source": source, "lang": "painless"},
         }
 
-        path = "ta_download/_update_by_query?refresh=true"
+        path = f"{EnvironmentSettings.ES_INDEX_PREFIX}_download/_update_by_query?refresh=true"
         _, _ = ElasticWrap(path).post(data)
 
     def update_status(self):
@@ -85,11 +86,11 @@ class PendingInteract:
         else:
             data = {"doc": {"status": self.status}}
 
-        path = f"ta_download/_update/{self.youtube_id}/?refresh=true"
+        path = f"{EnvironmentSettings.ES_INDEX_PREFIX}_download/_update/{self.youtube_id}/?refresh=true"
         _, _ = ElasticWrap(path).post(data=data)
 
     def get_item(self):
         """return pending item dict"""
-        path = f"ta_download/_doc/{self.youtube_id}"
+        path = f"{EnvironmentSettings.ES_INDEX_PREFIX}_download/_doc/{self.youtube_id}"
         response, status_code = ElasticWrap(path).get()
         return response["_source"], status_code

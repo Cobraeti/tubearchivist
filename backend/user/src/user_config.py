@@ -6,6 +6,7 @@ Functionality:
 
 from typing import TypedDict
 
+from common.src.env_settings import EnvironmentSettings
 from common.src.es_connect import ElasticWrap
 
 
@@ -66,12 +67,12 @@ class UserConfig:
     @property
     def es_url(self) -> str:
         """es URL"""
-        return f"ta_config/_doc/user_{self._user_id}"
+        return f"{EnvironmentSettings.ES_INDEX_PREFIX}_config/_doc/user_{self._user_id}"
 
     @property
     def es_update_url(self) -> str:
         """es update URL"""
-        return f"ta_config/_update/user_{self._user_id}"
+        return f"{EnvironmentSettings.ES_INDEX_PREFIX}_config/_update/user_{self._user_id}"
 
     def get_value(self, key: str):
         """Get the given key from the users configuration
